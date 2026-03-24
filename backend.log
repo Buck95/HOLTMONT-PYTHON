@@ -1,14 +1,19 @@
-INFO:     Started server process [4526]
+INFO:     Started server process [4714]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
 INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
 credentials.json not found. Using Mock mode.
-INFO:     127.0.0.1:54190 - "GET / HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54190 - "GET /api_service.js HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54190 - "POST /api/login HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54190 - "GET /api/config?role=ADMIN HTTP/1.1" 200 OK
-INFO:     127.0.0.1:52144 - "GET / HTTP/1.1" 200 OK
-INFO:     127.0.0.1:52144 - "GET /api_service.js HTTP/1.1" 200 OK
-INFO:     127.0.0.1:52144 - "POST /api/login HTTP/1.1" 200 OK
-INFO:     127.0.0.1:52144 - "GET /api/config?role=ADMIN HTTP/1.1" 200 OK
-INFO:     127.0.0.1:52144 - "GET /api/nextSeq HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44930 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44930 - "GET /api_service.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44930 - "POST /api/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44930 - "GET /api/config?role=ADMIN HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37080 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37080 - "GET /api_service.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37080 - "POST /api/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37080 - "GET /api/config?role=ADMIN HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37080 - "GET /api/nextSeq HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60286 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60286 - "GET /api_service.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60286 - "POST /api/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60286 - "GET /api/config?role=ADMIN HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60286 - "GET /api/nextSeq HTTP/1.1" 200 OK

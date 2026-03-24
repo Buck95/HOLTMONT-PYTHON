@@ -73,3 +73,28 @@ def test_transcribe_and_analyze_missing_key():
         response = client.post("/api/transcribe_and_analyze", files=files)
         assert response.status_code == 400
         assert "Falta GROQ_API_KEY" in response.json()["detail"]
+
+def test_generate_engineering_questions_success():
+    mock_transcription = "Quiero una bodega."
+    mock_questions = "Preguntas de prueba."
+    mock_summary = "Resumen de prueba."
+
+    with patch("api.main.process_audio") as mock_process:
+        mock_process.return_value = {
+            "success": True,
+            "transcription": mock_transcription,
+            "questions": mock_questions,
+            "summary": mock_summary
+        }
+
+        files = {'file': ('audio.wav', b'dummy content', 'audio/wav')}
+        data = {'apiKey': 'dummy_key'}
+
+        response = client.post("/api/generate-engineering-questions", files=files, data=data)
+
+        assert response.status_code == 200
+        json_response = response.json()
+        assert json_response["success"] is True
+        assert json_response["transcription"] == mock_transcription
+        assert json_response["data"] == mock_questions
+        assert json_response["summary"] == mock_summary
