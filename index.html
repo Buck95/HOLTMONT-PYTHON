@@ -2058,10 +2058,21 @@
                                 <div class="mt-4" v-if="engineeringQuestions">
                                     <div class="card border border-primary shadow-sm">
                                         <div class="card-header bg-primary text-white fw-bold">
-                                            <i class="fas fa-robot me-2"></i> CUESTIONARIO TÉCNICO DE INGENIERÍA CIVIL (GENERADO POR AI)
+                                            <i class="fas fa-robot me-2"></i> PREGUNTAS ESTRATÉGICAS (GENERADO POR AI)
                                         </div>
                                         <div class="card-body bg-light" style="max-height: 400px; overflow-y: auto;">
                                             <div v-html="formattedEngineeringQuestions" class="markdown-content"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="mt-4" v-if="finalRequirements">
+                                    <div class="card border border-success shadow-sm">
+                                        <div class="card-header bg-success text-white fw-bold">
+                                            <i class="fas fa-file-contract me-2"></i> REQUERIMIENTOS FINALES DEL PROYECTO
+                                        </div>
+                                        <div class="card-body bg-white" style="max-height: 600px; overflow-y: auto;">
+                                            <div v-html="formattedFinalRequirements" class="markdown-content"></div>
                                         </div>
                                     </div>
                                 </div>
@@ -4125,6 +4136,7 @@ async function toggleVoiceRecording(btnElement) {
       const isRecordingAIAgent = ref(false);
       const isGeneratingQuestions = ref(false);
       const engineeringQuestions = ref('');
+      const finalRequirements = ref('');
       let aiAgentMediaRecorder = null;
       let aiAgentChunks = [];
 
@@ -6825,12 +6837,13 @@ async function toggleVoiceRecording(btnElement) {
                               const existingText = workorderData.value.conceptoDesc || '';
                               workorderData.value.conceptoDesc = existingText + (existingText ? "\n\n" : "") + result.transcription;
                               engineeringQuestions.value = result.data || '';
+                              finalRequirements.value = result.summary || '';
 
                               Swal.fire({
                                   icon: 'success',
                                   title: 'Análisis IA Completado',
-                                  text: 'Se han generado las preguntas técnicas basadas en tu audio.',
-                                  timer: 2500
+                                  text: result.summary ? 'Requerimientos finales estructurados correctamente.' : 'Se han generado preguntas estratégicas para complementar tu solicitud.',
+                                  timer: 3000
                               });
                           } else {
                               Swal.fire('Error IA', result.message || 'Error en el procesamiento', 'error');
@@ -6850,9 +6863,9 @@ async function toggleVoiceRecording(btnElement) {
           }
       };
 
-      const formattedEngineeringQuestions = computed(() => {
-          if (!engineeringQuestions.value) return '';
-          let html = engineeringQuestions.value;
+      const mdToHtml = (text) => {
+          if (!text) return '';
+          let html = text;
           // Simple markdown to HTML conversion
           html = html.replace(/^### (.*$)/gim, '<h6>$1</h6>');
           html = html.replace(/^## (.*$)/gim, '<h5>$1</h5>');
@@ -6863,7 +6876,10 @@ async function toggleVoiceRecording(btnElement) {
           html = html.replace(/<\/ul>\n<ul>/gim, ''); // merge lists
           html = html.replace(/\n/gim, '<br />');
           return html;
-      });
+      };
+
+      const formattedEngineeringQuestions = computed(() => mdToHtml(engineeringQuestions.value));
+      const formattedFinalRequirements = computed(() => mdToHtml(finalRequirements.value));
 
       const syncReqToMat = (idx, text) => {
           while (requiredMaterials.value.items.length <= idx) {
@@ -6872,7 +6888,7 @@ async function toggleVoiceRecording(btnElement) {
           requiredMaterials.value.items[idx].description = text;
       };
 
-      return { toggleAIAgentRecording, isRecordingAIAgent, isGeneratingQuestions, engineeringQuestions, formattedEngineeringQuestions, focusReqInput, syncReqToMat, addMeal, getMeals, isHabitDone, toggleHabit, promptAddHabit, loadPersonalAgenda, filteredDailyTasks, saveActivity, toggleActivityStatus, showNewActivityModal, newActivity, selectedDailyDay, personalAgenda, renderPersonalCharts, deleteFile, isLoggedIn, loginPass, loginUser, loggingIn, doLogin, logout, currentUser, currentRole, currentView, config, staffTracker, weeklyPlanData, searchQuery, goHome, selectDept, openStaffTracker, reloadStaffTracker, goBackToDept, saveRow, addNewRow, openModule, filteredStaff, getTrafficStyle, ppcData, isSubmitting, selectedResponsables, staffSearch, filteredDirectory, addResponsable, promptExtraData, confirmAddToQueue, activityQueue, submitBatch, clearQueue, pageTitle, openFileDialog, handleFileSelect, fileInput, isUploadingFile, uploadSuccess, closeIframe, showExtraModal, extraData, priorityOpts, riskOpts, salesStaff, cellFileInput, openCellUpload, handleCellFile, toIsoDate, updateDateFromPicker, formatDisplayDate, isMediaColumn, getColumnStyle, getHeaderLabel, isCol, isFieldEditable, deptStats, currentDeptData, currentModuleId, currentDept, ppcExistingData, dynamicPpc, saveDynamicPPC, getFechaRespuestaStyle, getFechaInicioTrafficStyle, syncQueueToBackend, isCompact, toggleSidebar, loadWeeklyPlan, weeklyStats, savePPCV3Row, selectedWeek, availableWeeks, filteredWeeklyData, projectCards, activeProjectsList, projectSubFolders, openFolderContent, toggleExpand, showPpcSelectorModal, openPpcProjectSelector, ppcMode, selectPpcProject, createNewProject, newProject, currentPpcProject, loadCascadeTree, showSubProjectModal, currentTargetSite, newSubProject, openAddSubProject, createSubProject, openProjectTask, projectTasks, refreshProjectTasks, addNewProjectTask, saveProjectRow, isRecording, toggleDictation, dictationTarget, isDictating,
+      return { toggleAIAgentRecording, isRecordingAIAgent, isGeneratingQuestions, engineeringQuestions, formattedEngineeringQuestions, finalRequirements, formattedFinalRequirements, focusReqInput, syncReqToMat, addMeal, getMeals, isHabitDone, toggleHabit, promptAddHabit, loadPersonalAgenda, filteredDailyTasks, saveActivity, toggleActivityStatus, showNewActivityModal, newActivity, selectedDailyDay, personalAgenda, renderPersonalCharts, deleteFile, isLoggedIn, loginPass, loginUser, loggingIn, doLogin, logout, currentUser, currentRole, currentView, config, staffTracker, weeklyPlanData, searchQuery, goHome, selectDept, openStaffTracker, reloadStaffTracker, goBackToDept, saveRow, addNewRow, openModule, filteredStaff, getTrafficStyle, ppcData, isSubmitting, selectedResponsables, staffSearch, filteredDirectory, addResponsable, promptExtraData, confirmAddToQueue, activityQueue, submitBatch, clearQueue, pageTitle, openFileDialog, handleFileSelect, fileInput, isUploadingFile, uploadSuccess, closeIframe, showExtraModal, extraData, priorityOpts, riskOpts, salesStaff, cellFileInput, openCellUpload, handleCellFile, toIsoDate, updateDateFromPicker, formatDisplayDate, isMediaColumn, getColumnStyle, getHeaderLabel, isCol, isFieldEditable, deptStats, currentDeptData, currentModuleId, currentDept, ppcExistingData, dynamicPpc, saveDynamicPPC, getFechaRespuestaStyle, getFechaInicioTrafficStyle, syncQueueToBackend, isCompact, toggleSidebar, loadWeeklyPlan, weeklyStats, savePPCV3Row, selectedWeek, availableWeeks, filteredWeeklyData, projectCards, activeProjectsList, projectSubFolders, openFolderContent, toggleExpand, showPpcSelectorModal, openPpcProjectSelector, ppcMode, selectPpcProject, createNewProject, newProject, currentPpcProject, loadCascadeTree, showSubProjectModal, currentTargetSite, newSubProject, openAddSubProject, createSubProject, openProjectTask, projectTasks, refreshProjectTasks, addNewProjectTask, saveProjectRow, isRecording, toggleDictation, dictationTarget, isDictating,
       ecgData, loadEcgData, renderEcgCharts, toInitials, showPassword, currentTheme, toggleTheme, availableSpecialties, filterSpecialty, filterCompliance, kpiData, loadKPIData, activeTrackerTab, trackerSubView, switchTrackerTab, loadTrackerData, getAvatarUrl, workorderData, saveWorkOrder, currentWorkorderId, addWorkorderItem, removeWorkorderItem, formatCurrency, workorderTypes, generatedFolio, vehicleData, vehicleControlData, vehicleControlData2, showWorkOrderLogic, triggerUpload,
       saveAllTrackerRows,
       showTimePopup, timePopupValue, openTimePopup, saveTimePopup,

@@ -38,37 +38,47 @@ class GraphState(TypedDict):
     research_context: Annotated[str, operator.add]
     iteration: int
     is_approved: bool
+    final_summary: str
+    needs_questions: bool
 
 class EvaluatorOutput(BaseModel):
-    is_approved: bool = Field(description="True si las preguntas cubren todos los aspectos técnicos necesarios. False en caso contrario.")
-    critique: str = Field(description="Crítica detallada de lo que falta o está mal en las preguntas actuales.")
-    search_queries: List[str] = Field(description="Lista de búsquedas (máx 2) para Google si se requiere investigar normativas o estándares de construcción. Vacío si no es necesario.")
+    is_approved: bool = Field(description="True si las preguntas cubren todos los aspectos técnicos necesarios o si ya hay suficiente información para el resumen final.")
+    needs_questions: bool = Field(description="True si se deben presentar preguntas al usuario. False si la información es suficiente para generar el resumen final.")
+    critique: str = Field(description="Crítica detallateda de lo que falta. Si needs_questions es False, explica por qué es suficiente.")
+    search_queries: List[str] = Field(description="Búsquedas Tavily (máx 2) para complementar información técnica/precios.")
 
 
 # --- NODE FUNCTIONS ---
 
 def interviewer_node(state: GraphState, llm) -> dict:
     iteracion_actual = state.get('iteration', 0) + 1
-    print(f"\n--- [Agente Entrevistador] Generando Borrador (Iteración {iteracion_actual}) ---")
+    print(f"\n--- [Agente Ingeniero] Analizando Requerimientos (Iteración {iteracion_actual}) ---")
 
     prompt = ChatPromptTemplate.from_messages([
-        ("system", """Eres un Ingeniero Civil Arquitecto experto. Tu objetivo es generar una lista exhaustiva de preguntas para un cliente que solicita una cotización.
+        ("system", """Eres un Agente de IA experto (Ingeniero Civil Arquitecto) especializado en captura de requerimientos técnicos.
+        Tu tono es profesional, claro y estructurado.
 
-        Contexto de investigación disponible: {research_context}
+        Tu objetivo es:
+        1. Analizar la solicitud del cliente.
+        2. Si falta información crítica, generar preguntas estratégicas (una a la vez preferiblemente, o una lista corta).
+        3. Usar el contexto de investigación disponible para enriquecer el análisis.
 
-        Crítica del revisor (si existe): {critique}
+        Contexto de investigación: {research_context}
+        Crítica previa: {critique}
 
-        Usa la crítica y la investigación para refinar tus preguntas. Entrega SOLO la lista de preguntas, organizada por categorías (ej. Topografía, Materiales, Legal)."""),
-        ("human", "Solicitud original del cliente: {user_request}\n\nPreguntas actuales: {draft_questions}")
+        Áreas de interés: Dimensiones, Ubicación, Materiales, Uso, Requerimientos Técnicos (eléctricos, estructurales), Presupuesto, Plazos, Normativas.
+
+        Entrega SOLO la lista de preguntas estratégicas si es necesario preguntarle algo al usuario."""),
+        ("human", "Solicitud del cliente: {user_request}\n\nPreguntas actuales: {draft_questions}")
     ])
 
     chain = prompt | llm
 
     response = chain.invoke({
         "user_request": state["user_request"],
-        "draft_questions": state.get("draft_questions", "Ninguna todavía."),
-        "critique": state.get("critique", "Ninguna todavía."),
-        "research_context": state.get("research_context", "Sin investigación previa.")
+        "draft_questions": state.get("draft_questions", "Ninguna."),
+        "critique": state.get("critique", "Ninguna."),
+        "research_context": state.get("research_context", "Sin investigación.")
     })
 
     return {
@@ -77,14 +87,18 @@ def interviewer_node(state: GraphState, llm) -> dict:
     }
 
 def evaluator_node(state: GraphState, llm) -> dict:
-    print("\n--- [Agente Evaluador] Reflexionando sobre las preguntas ---")
+    print("\n--- [Agente Evaluador] Validando información ---")
 
     prompt = ChatPromptTemplate.from_messages([
-        ("system", """Eres un Revisor Senior de Proyectos de Construcción. Analiza la lista de preguntas generada.
-        Asegúrate de que no falte preguntar sobre: normativas locales de uso de suelo, tipo de terreno, acceso de maquinaria pesada, servicios básicos existentes, etc.
-        Sé muy crítico. Si las preguntas son muy superficiales, recházalas (is_approved=False).
-        Si necesitas saber sobre una norma actual para pedirle el dato exacto al cliente, genera un 'search_queries'."""),
-        ("human", "Solicitud del cliente: {user_request}\n\nPreguntas generadas: {draft_questions}")
+        ("system", """Eres un Revisor Senior de Proyectos Técnicos.
+        Analiza si la solicitud del cliente y las preguntas generadas son suficientes para estructurar los requerimientos finales.
+
+        Reglas:
+        - Si la información es muy vaga, is_approved=False y needs_questions=True.
+        - Si crees que ya podemos generar un resumen técnico decente (aunque falten detalles menores), is_approved=True y needs_questions=False.
+        - Si detectas que necesitas datos externos (precios, normas), genera search_queries.
+        - Sé profesional y crítico."""),
+        ("human", "Solicitud: {user_request}\nPreguntas Generadas: {draft_questions}")
     ])
 
     evaluator_llm = llm.with_structured_output(EvaluatorOutput)
@@ -95,14 +109,52 @@ def evaluator_node(state: GraphState, llm) -> dict:
         "draft_questions": state["draft_questions"]
     })
 
-    print(f"  -> Aprobado: {result.is_approved}")
-    print(f"  -> Crítica: {result.critique[:150]}...")
-
     return {
         "is_approved": result.is_approved,
+        "needs_questions": result.needs_questions,
         "critique": result.critique,
         "search_queries": result.search_queries
     }
+
+def summarizer_node(state: GraphState, llm) -> dict:
+    print("\n--- [Agente Estructurador] Generando Requerimientos Finales ---")
+
+    prompt = ChatPromptTemplate.from_messages([
+        ("system", """Eres un Ingeniero Senior experto en licitaciones y levantamientos técnicos.
+        Tu tarea es generar el documento "Requerimientos finales del proyecto" basado en la información recopilada.
+
+        Usa este formato estructurado estrictamente:
+
+        ### 📋 Resumen Ejecutivo
+        [Breve descripción del proyecto y objetivos]
+
+        ### ⚙️ Especificaciones Técnicas
+        [Detalles de ingeniería, dimensiones, instalaciones]
+
+        ### 🏗️ Materiales y Recursos
+        [Lista detallada de lo necesario. Si usaste investigación externa, menciona las fuentes o que son datos actualizados]
+
+        ### ⚖️ Consideraciones Legales o Normativas
+        [Permisos, licencias, normas aplicables]
+
+        ### 📅 Plazos Estimados
+        [Cronograma sugerido]
+
+        ### 📝 Observaciones Adicionales
+        [Riesgos, recomendaciones, etc.]
+
+        Contexto de investigación enriquecido: {research_context}
+        """),
+        ("human", "Solicitud del cliente: {user_request}")
+    ])
+
+    chain = prompt | llm
+    response = chain.invoke({
+        "user_request": state["user_request"],
+        "research_context": state.get("research_context", "N/A")
+    })
+
+    return {"final_summary": response.content}
 
 def research_node(state: GraphState, tavily_tool) -> dict:
     print("\n--- [Herramienta Web] Buscando Normativas/Contexto ---")
@@ -120,14 +172,12 @@ def research_node(state: GraphState, tavily_tool) -> dict:
 
     return {"research_context": new_context}
 
-def route_after_evaluation(state: GraphState) -> Literal["research_node", "interviewer_node", "END"]:
-    if state["is_approved"] or state["iteration"] >= MAX_ITERATIONS:
-        print("\n--- FLUJO TERMINADO ---")
-        return "END"
-    elif len(state.get("search_queries", [])) > 0:
-        return "research_node"
-    else:
+def route_after_evaluation(state: GraphState) -> Literal["research_node", "interviewer_node", "summarizer_node"]:
+    if state.get("needs_questions") and state["iteration"] < MAX_ITERATIONS:
+        if len(state.get("search_queries", [])) > 0:
+            return "research_node"
         return "interviewer_node"
+    return "summarizer_node"
 
 def build_graph(llm, tavily_tool):
     builder = StateGraph(GraphState)
@@ -135,6 +185,7 @@ def build_graph(llm, tavily_tool):
     builder.add_node("interviewer_node", lambda state: interviewer_node(state, llm))
     builder.add_node("evaluator_node", lambda state: evaluator_node(state, llm))
     builder.add_node("research_node", lambda state: research_node(state, tavily_tool))
+    builder.add_node("summarizer_node", lambda state: summarizer_node(state, llm))
 
     builder.add_edge(START, "interviewer_node")
     builder.add_edge("interviewer_node", "evaluator_node")
@@ -145,11 +196,13 @@ def build_graph(llm, tavily_tool):
         {
             "research_node": "research_node",
             "interviewer_node": "interviewer_node",
-            "END": END
+            "summarizer_node": "summarizer_node"
         }
     )
 
     builder.add_edge("research_node", "interviewer_node")
+    builder.add_edge("summarizer_node", END)
+
     return builder.compile()
 
 # --- MAIN AUDIO PROCESSING LOGIC ---
@@ -243,11 +296,18 @@ def process_audio(audio_bytes: bytes, filename: str = "audio.wav") -> dict:
 
     try:
         final_state = graph.invoke(initial_state, config={"recursion_limit": 15})
-        draft_questions = final_state.get("draft_questions", "No se generaron preguntas.")
+        draft_questions = final_state.get("draft_questions", "")
+        final_summary = final_state.get("final_summary", "")
+
+        # If evaluator decided we don't need more questions, clear draft_questions to avoid confusion
+        if not final_state.get("needs_questions", True):
+            draft_questions = ""
+
         return {
             "success": True,
             "transcription": transcription,
-            "questions": draft_questions
+            "questions": draft_questions,
+            "summary": final_summary
         }
     except Exception as e:
         return {"success": False, "message": f"Error ejecutando LangGraph: {str(e)}"}

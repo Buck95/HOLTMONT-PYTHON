@@ -194,7 +194,8 @@ async def api_generate_engineering_questions(file: UploadFile = File(...), apiKe
             return {
                 "success": True,
                 "transcription": result["transcription"],
-                "data": result["questions"]
+                "data": result["questions"],
+                "summary": result.get("summary", "")
             }
         else:
             return {"success": False, "message": result.get("message", "Error desconocido")}
